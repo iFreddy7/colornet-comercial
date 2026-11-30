@@ -65,26 +65,29 @@ export function Forecast({ usuario, dados }: { usuario: UsuarioApp; dados: Forec
     try {
       const { default: ExcelJS } = await import('exceljs')
       const workbook = new ExcelJS.Workbook()
-      const detalhe = workbook.addWorksheet('Relatório forecast')
-      detalhe.addRows([relatorio.cabecalho, ...relatorio.linhas])
-      const sobre = workbook.addWorksheet('Leia primeiro')
-      sobre.addRows([['COLORNET — FORECAST — HOMOLOGAÇÃO'], ['Previsões de teste salvas no Supabase da homologação.'], ['Ambiente de testes. Este relatório não gera pedidos ou movimentações de estoque.'], ['Unidade', 'kg'], ['Período', `${meses[0].label} a ${meses[11].label}`], ['Cliente', clientesCadastro.find(c => c.id === clienteFiltro)?.nome || 'Todos'], ['Produto', produtosCadastro.find(p => p.id === produtoFiltro)?.codigo || 'Todos'], ['Vendedor', vendedores.find(v => v.id === (gestao ? vendedorFiltro : (usuario.vendedor_id || 'sem-vendedor')))?.nome || 'Todos disponíveis'], ['Gerado em', new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })]])
-      sobre.getColumn(1).width = 75; sobre.getColumn(2).width = 42
-      const consolidado = workbook.addWorksheet('Consolidado por produto')
-      consolidado.addRow(['Produto', 'Código produto', ...meses.map(m => m.label), 'Total kg'])
+      workbook.creator = 'ColorNet'
+      workbook.subject = `Forecast ${meses[0].label} a ${meses[11].label}`
+      const contexto = [`Período: ${meses[0].label} a ${meses[11].label}`, `Vendedor: ${vendedores.find(v => v.id === (gestao ? vendedorFiltro : (usuario.vendedor_id || 'sem-vendedor')))?.nome || 'Todos disponíveis'}`, `Cliente: ${clientesCadastro.find(c => c.id === clienteFiltro)?.nome || 'Todos'}`, `Produto: ${produtosCadastro.find(p => p.id === produtoFiltro)?.codigo || 'Todos'}`, 'Unidade: kg'].join(' | ')
+      const consolidado = workbook.addWorksheet('Por produto')
+      consolidado.addRows([['COLORNET — FORECAST — HOMOLOGAÇÃO'], [contexto], ['Produto', 'Código produto', ...meses.map(m => m.label), 'Total kg']])
       grupos.forEach(grupo => consolidado.addRow([grupo.produto.nome, grupo.produto.codigo, ...meses.map(m => totalInformadoForecast(grupo.linhas, [m.id])), totalInformadoForecast(grupo.linhas, idsMeses)]))
-      for (const [sheet, inicioNumero] of [[detalhe, 6], [consolidado, 3]] as const) {
-        sheet.views = [{ state: 'frozen', ySplit: 1, xSplit: inicioNumero - 1 }]
-        sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: sheet.rowCount, column: sheet.columnCount } }
-        sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+      const detalhe = workbook.addWorksheet('Cliente x produto')
+      detalhe.addRows([['COLORNET — FORECAST — HOMOLOGAÇÃO'], [contexto], relatorio.cabecalho, ...relatorio.linhas])
+      for (const [sheet, inicioNumero] of [[consolidado, 3], [detalhe, 6]] as const) {
+        sheet.views = [{ state: 'frozen', ySplit: 3, xSplit: inicioNumero - 1 }]
+        sheet.autoFilter = { from: { row: 3, column: 1 }, to: { row: sheet.rowCount, column: sheet.columnCount } }
+        sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 14 }
         sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF19337F' } }
+        sheet.getRow(2).font = { italic: true, color: { argb: 'FF44546A' }, size: 10 }
+        sheet.getRow(3).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+        sheet.getRow(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF19337F' } }
         sheet.columns.forEach((column, i) => { column.width = i < inicioNumero - 1 ? 30 : 15; if (i >= inicioNumero - 1) column.numFmt = '#,##0.###' })
       }
       const buffer = await workbook.xlsx.writeBuffer()
       const url = URL.createObjectURL(new Blob([buffer as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
       const link = document.createElement('a'); link.href = url; link.download = `ColorNet_Forecast_HOMOLOGACAO_${inicio}.xlsx`; link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setAviso('Relatório Excel gerado com as previsões da homologação e os filtros selecionados.')
+      setAviso('Relatório Excel gerado com as abas Por produto e Cliente x produto, conforme os filtros selecionados.')
     } catch { setAviso('Não foi possível gerar o Excel. Tente novamente.') }
     finally { setExportando(false) }
   }
@@ -95,7 +98,7 @@ export function Forecast({ usuario, dados }: { usuario: UsuarioApp; dados: Forec
     {aviso && <div className="alert" role="status">{aviso}</div>}
     <div className="forecast-toolbar"><div className="forecast-tabs" aria-label="Visualização do forecast">
       <button type="button" aria-pressed={aba === 'clientes'} onClick={() => { setAba('clientes'); setAviso('') }}>Por cliente</button>
-      <button type="button" aria-pressed={aba === 'relatorio'} onClick={() => setAba('relatorio')}>Relatório em colunas</button>
+      <button type="button" aria-pressed={aba === 'relatorio'} onClick={() => setAba('relatorio')}>Cliente x produto</button>
       {gestao && <button type="button" aria-pressed={aba === 'consolidado'} onClick={() => { setAba('consolidado'); setAviso('') }}>Por produto</button>}
     </div><label className="forecast-period">Início dos 12 meses<input type="month" min="2020-01" max="2100-01" value={inicio} onChange={e => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) setInicio(e.target.value) }} /></label></div>
 
@@ -136,10 +139,10 @@ export function Forecast({ usuario, dados }: { usuario: UsuarioApp; dados: Forec
     </div>}
 
     {aba === 'relatorio' && <div className="forecast-grid-card">
-      <div className="forecast-grid-heading"><div><h2>Relatório de forecast</h2><p>Uma linha por vendedor, cliente e produto. Cada mês ocupa uma coluna, com quantidades em kg.</p></div></div>
+      <div className="forecast-grid-heading"><div><h2>Detalhe por cliente e produto</h2><p>Uma linha por vendedor, cliente e produto. Cada mês ocupa uma coluna, com quantidades em kg.</p></div></div>
       <div className="forecast-table-wrap" tabIndex={0} role="region" aria-label="Relatório de forecast em colunas"><table className="forecast-flat-report"><thead><tr>{relatorio.cabecalho.map(c => <th scope="col" key={c}>{c}</th>)}</tr></thead>
         <tbody>{relatorio.linhas.map((linha, i) => <tr key={visiveis[i].id}>{linha.map((valor, j) => <td key={j}>{valor == null ? '—' : typeof valor === 'number' ? kg(valor) : valor}</td>)}</tr>)}{!visiveis.length && <tr><td colSpan={18}>Nenhuma previsão nos filtros selecionados.</td></tr>}</tbody>
-      </table></div><div className="forecast-grid-footer">O botão “Gerar relatório Excel” exporta estas mesmas colunas e respeita os filtros acima.</div>
+      </table></div><div className="forecast-grid-footer">O Excel contém uma aba consolidada por produto e outra detalhada por vendedor, cliente e produto. Os filtros acima se aplicam às duas.</div>
     </div>}
     {aba === 'consolidado' && gestao && <div className="forecast-grid-card">
       <div className="forecast-grid-heading"><div><h2>Demanda prevista por produto</h2><p>Soma dos clientes e vendedores filtrados, separada por código.</p></div></div>
@@ -152,4 +155,5 @@ export function Forecast({ usuario, dados }: { usuario: UsuarioApp; dados: Forec
     {<div className="form-card forecast-chart"><h2>Distribuição mensal prevista</h2><p>Quantidades previstas, conforme os filtros acima.</p><div className="forecast-bars">{meses.map(m => { const valor = totalForecast(visiveis, [m.id]); return <div key={m.id}><span>{somaExibida(visiveis, [m.id])}</span><div className="forecast-bar-track"><div style={{ height: (valor / maximoMes * 100) + '%' }} /></div><small>{m.label}</small></div> })}</div></div>}
   </section>
 }
+
 
