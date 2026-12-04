@@ -187,6 +187,7 @@ export function NovoPedido({
 
   const [produtoBusca, setProdutoBusca] = useState('')
   const [resultadosProduto, setResultadosProduto] = useState<Produto[]>([])
+  const [buscandoProdutos, setBuscandoProdutos] = useState(false)
   const [produto, setProduto] = useState<Produto | null>(null)
   const [estoque, setEstoque] = useState<EstoqueLinha[]>([])
   const [previsoes, setPrevisoes] = useState<PrevisaoDisponivelLinha[]>([])
@@ -366,19 +367,24 @@ export function NovoPedido({
 
   useEffect(() => {
     const termo = produtoBusca.trim()
+    const seq = ++produtoBuscaSeq.current
 
     if (produto && termo === produto.nome) {
       setResultadosProduto([])
+      setBuscandoProdutos(false)
       return
     }
 
     if (termo.length < 2) {
       setResultadosProduto([])
+      setBuscandoProdutos(false)
       return
     }
 
+    setResultadosProduto([])
+    setBuscandoProdutos(true)
     const timer = window.setTimeout(() => {
-      pesquisarProdutosAutomatico(termo)
+      pesquisarProdutosAutomatico(termo, seq)
     }, 250)
 
     return () => window.clearTimeout(timer)
@@ -494,43 +500,26 @@ export function NovoPedido({
     setSucesso('')
   }
 
-  async function pesquisarProdutosAutomatico(termo: string) {
-    const seq = ++produtoBuscaSeq.current
+  async function pesquisarProdutosAutomatico(termo: string, seq: number) {
     const safe = termo.replace(/[%(),]/g, ' ')
 
-    const { data, error } = await supabase
-      .from('produtos')
-      .select(`
-        id,
-        codigo_protheus,
-        nome,
-        ncm,
-        colour_index,
-        grupo_tributario,
-        status_fiscal,
-        fiscal_pendencia,
-        ativo,
-        precos (
-          faixa_1,
-          faixa_2,
-          faixa_3,
-          moeda
-        )
-      `)
-      .eq('ativo', true)
-      .or(`nome.ilike.%${safe}%,codigo_protheus.ilike.%${safe}%`)
-      .order('nome')
-      .limit(30)
-
-    if (seq !== produtoBuscaSeq.current) return
-
-    if (error) {
-      setErro(error.message)
-      setResultadosProduto([])
-      return
+    try {
+      const { data, error } = await supabase.rpc('buscar_produtos_com_saldo_atual', { p_termo: safe })
+      if (seq !== produtoBuscaSeq.current) return
+      if (error) {
+        setErro(error.message)
+        setResultadosProduto([])
+        return
+      }
+      setResultadosProduto((data ?? []) as Produto[])
+    } catch {
+      if (seq === produtoBuscaSeq.current) {
+        setErro('Não foi possível buscar produtos com saldo disponível. Tente novamente.')
+        setResultadosProduto([])
+      }
+    } finally {
+      if (seq === produtoBuscaSeq.current) setBuscandoProdutos(false)
     }
-
-    setResultadosProduto((data ?? []) as Produto[])
   }
 
   async function selecionarProduto(item: Produto) {
@@ -1295,7 +1284,7 @@ export function NovoPedido({
           <span className="live-search-hint">
             {produtoBusca.trim().length < 2
               ? 'Digite pelo menos 2 caracteres'
-              : 'Busca automática'}
+              : buscandoProdutos ? 'Buscando...' : 'Somente saldo disponível'}
           </span>
         </div>
 
@@ -1312,6 +1301,9 @@ export function NovoPedido({
               </button>
             ))}
           </div>
+        )}
+        {produtoBusca.trim().length >= 2 && !buscandoProdutos && !resultadosProduto.length && !erro && (
+          <div className="autocomplete-empty">Nenhum produto com saldo disponível encontrado.</div>
         )}
 
         {produto && (

@@ -85,6 +85,7 @@ export function NovaCotacaoV2({
 
   const [produtoBusca, setProdutoBusca] = useState('')
   const [resultadosProduto, setResultadosProduto] = useState<Produto[]>([])
+  const [buscandoProdutos, setBuscandoProdutos] = useState(false)
   const [produto, setProduto] = useState<Produto | null>(null)
   const [quantidade, setQuantidade] = useState('')
   const [prazoEntrega, setPrazoEntrega] = useState('')
@@ -190,15 +191,20 @@ export function NovaCotacaoV2({
 
   useEffect(() => {
     const termo = produtoBusca.trim()
+    const seq = ++buscaSeq.current
     if (produto && termo === produto.nome) {
       setResultadosProduto([])
+      setBuscandoProdutos(false)
       return
     }
     if (termo.length < 2) {
       setResultadosProduto([])
+      setBuscandoProdutos(false)
       return
     }
-    const timer = window.setTimeout(() => pesquisarProdutos(termo), 250)
+    setResultadosProduto([])
+    setBuscandoProdutos(true)
+    const timer = window.setTimeout(() => pesquisarProdutos(termo, seq), 250)
     return () => window.clearTimeout(timer)
   }, [produtoBusca, produto?.id])
 
@@ -284,19 +290,25 @@ export function NovaCotacaoV2({
     if (prazo) { setPrazoId(prazo.id); setPrazoBusca(prazo.descricao) }
   }
 
-  async function pesquisarProdutos(termo: string) {
-    const seq = ++buscaSeq.current
+  async function pesquisarProdutos(termo: string, seq: number) {
     const safe = termo.replace(/[%(),]/g, ' ')
-
-    const { data, error } = await supabase.rpc('buscar_produtos_cotacao_estoque', { p_termo: safe })
-
-    if (seq !== buscaSeq.current) return
-    if (error) {
-      setErro(error.message)
-      setResultadosProduto([])
-      return
+    try {
+      const { data, error } = await supabase.rpc('buscar_produtos_com_saldo_atual', { p_termo: safe })
+      if (seq !== buscaSeq.current) return
+      if (error) {
+        setErro(error.message)
+        setResultadosProduto([])
+        return
+      }
+      setResultadosProduto((data ?? []) as Produto[])
+    } catch {
+      if (seq === buscaSeq.current) {
+        setErro('Não foi possível buscar produtos com saldo disponível. Tente novamente.')
+        setResultadosProduto([])
+      }
+    } finally {
+      if (seq === buscaSeq.current) setBuscandoProdutos(false)
     }
-    setResultadosProduto((data ?? []) as Produto[])
   }
 
   function selecionarProduto(item: Produto) {
@@ -875,7 +887,7 @@ export function NovaCotacaoV2({
             placeholder="Comece a digitar nome, código ou Colour Index..."
           />
           <span className="live-search-hint">
-            {produtoBusca.trim().length < 2 ? 'Digite pelo menos 2 caracteres' : 'Busca automática'}
+            {produtoBusca.trim().length < 2 ? 'Digite pelo menos 2 caracteres' : buscandoProdutos ? 'Buscando...' : 'Somente saldo disponível'}
           </span>
         </div>
 
@@ -891,6 +903,9 @@ export function NovaCotacaoV2({
               </button>
             ))}
           </div>
+        )}
+        {produtoBusca.trim().length >= 2 && !buscandoProdutos && !resultadosProduto.length && !erro && (
+          <div className="autocomplete-empty">Nenhum produto com saldo disponível encontrado.</div>
         )}
 
         {selecionados.length > 0 && <button type="button" className="primary-button" onClick={() => {
