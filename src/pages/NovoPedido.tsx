@@ -388,7 +388,7 @@ export function NovoPedido({
     }, 250)
 
     return () => window.clearTimeout(timer)
-  }, [produtoBusca, produto?.id])  }, [produtoBusca, produto?.id])
+  }, [produtoBusca, produto?.id])
 
   async function carregarBase() {
     setCarregandoBase(true)

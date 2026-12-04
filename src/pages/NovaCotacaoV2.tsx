@@ -206,7 +206,7 @@ export function NovaCotacaoV2({
     setBuscandoProdutos(true)
     const timer = window.setTimeout(() => pesquisarProdutos(termo, seq), 250)
     return () => window.clearTimeout(timer)
-  }, [produtoBusca, produto?.id])  }, [produtoBusca, produto?.id])
+  }, [produtoBusca, produto?.id])
 
   async function carregarBase() {
     setCarregando(true)
