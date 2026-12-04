@@ -8,6 +8,13 @@
 .portal-tabs button { min-height: 44px; border: 0; background: transparent; border-radius: 7px; padding: 10px 20px; color: #445778; font-weight: 600; }
 .portal-tabs button[aria-pressed="true"] { background: white; color: #19337f; box-shadow: 0 2px 5px #19337f12; }
 .admin-page [hidden] { display: none !important; }
+.admin-wallet-search { max-width: 720px; }
+.admin-wallet-results { margin: 10px 0 18px; }
+.admin-wallet-results button[aria-pressed="true"] { background: #eef4ff; }
+.admin-wallet-selection { margin-top: 18px; padding-top: 18px; border-top: 1px solid #e1e8f2; }
+.admin-wallet-value { min-height: 44px; padding: 12px; border: 1px solid #e1e8f2; border-radius: 8px; background: #f7f9fc; color: #233b67; }
+.admin-wallet-confirmation { margin-top: 14px; }
+.admin-wallet-confirmation p { margin: 8px 0 12px; }
 .vendor-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
 .vendor-directory > div { padding: 14px; border: 1px solid #e1e8f2; border-radius: 8px; }
 .vendor-directory small { display: block; margin-top: 6px; color: #60728c; }
