@@ -5,6 +5,7 @@ import { Loading } from '../components/Loading'
 import { AdminNovoUsuario } from '../components/AdminNovoUsuario'
 import { AdminNovoVendedor } from '../components/AdminNovoVendedor'
 import { AdminExportacao } from '../components/AdminExportacao'
+import { AdminCarteiraClientes } from '../components/AdminCarteiraClientes'
 import { dataHoraBrasilia } from '../lib/dataHora'
 import { APP_ENV_LABEL, IS_PRODUCTION } from '../lib/env'
 import { passwordLinkFailure } from '../lib/adminPasswordLink'
@@ -183,13 +184,16 @@ export function Admin({ usuario }: { usuario: UsuarioApp }) {
       </div>
 
       <nav className="portal-tabs" aria-label="Seções da administração">
-        {[['usuarios', 'Usuários'], ['vendedores', 'Vendedores'], ['relatorios', 'Relatórios'], ['integracoes', 'Integrações']].map(([id, titulo]) =>
+        {[['usuarios', 'Usuários'], ['vendedores', 'Vendedores'], ['carteiras', 'Carteiras'], ['relatorios', 'Relatórios'], ['integracoes', 'Integrações']].map(([id, titulo]) =>
           <button type="button" key={id} aria-pressed={aba === id} aria-controls={'admin-' + id} onClick={() => setAba(id)}>{titulo}</button>)}
       </nav>
       <div id="admin-vendedores" hidden={aba !== 'vendedores'}>
         <AdminNovoVendedor onCriado={async (texto) => { setMensagem(texto); await carregar() }} />
         <div className="form-card"><h2>Vendedores cadastrados</h2><div className="vendor-directory">{vendedores.map(v =>
           <div key={v.id}><strong>{v.nome}</strong><small>{v.codigo_protheus || 'Sem código'} · {v.ativo ? 'Ativo' : 'Inativo'}</small></div>)}</div></div>
+      </div>
+      <div id="admin-carteiras" hidden={aba !== 'carteiras'}>
+        <AdminCarteiraClientes vendedores={vendedores} />
       </div>
       <div id="admin-relatorios" hidden={aba !== 'relatorios'}><AdminExportacao vendedores={vendedores} filiais={filiais} /></div>
       <div id="admin-usuarios" hidden={aba !== 'usuarios'}>
